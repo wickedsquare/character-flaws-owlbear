@@ -1,4 +1,4 @@
-import OBR from "./vendor/obr-sdk.js";
+import OBR, { buildImage } from "./vendor/obr-sdk.js";
 import { ARCH, TRAITS, DIFF, needFor, effectiveAim, buildDice, readDice, rollDie } from "./rules.js";
 
 const NS = "com.character-flaws";
@@ -104,6 +104,33 @@ function endJob(c) {
   if (c.arch === "undx") c.traits = [];
 }
 
+/* ---------------- tokens on the map ---------------- */
+const TOKEN = `${NS}/char`;
+const tokenUrl = c => new URL(`tokens/${c.arch}.svg`, location.href).href;
+const isTokenOf = id => i => i.metadata && i.metadata[TOKEN] === id;
+async function dropToken(c) {
+  if (!inOBR) return;
+  try {
+    if (!(await OBR.scene.isReady())) { toast("Open a scene, then use Place token on your sheet.", "INFO"); return; }
+    const [w, h] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+    const pos = await OBR.viewport.inverseTransformPoint({ x: w / 2, y: h / 2 });
+    const item = buildImage({ url: tokenUrl(c), mime: "image/svg+xml", width: 300, height: 300 }, { dpi: 300, offset: { x: 150, y: 150 } })
+      .name(c.name).plainText(c.name).layer("CHARACTER").position(pos).metadata({ [TOKEN]: c.id }).build();
+    await OBR.scene.items.addItems([item]);
+  } catch (e) { toast(`Couldn't place a token: ${e && e.message ? e.message : e}`, "WARNING"); }
+}
+async function syncTokens(c) {
+  if (!inOBR || !(await OBR.scene.isReady().catch(() => false))) return;
+  await OBR.scene.items.updateItems(isTokenOf(c.id), ds => ds.forEach(d => {
+    d.name = c.name; if (d.text) d.text.plainText = c.name; if (d.image) d.image.url = tokenUrl(c);
+  })).catch(() => {});
+}
+async function removeTokens(id) {
+  if (!inOBR || !(await OBR.scene.isReady().catch(() => false))) return;
+  const items = await OBR.scene.items.getItems(isTokenOf(id)).catch(() => []);
+  if (items.length) await OBR.scene.items.deleteItems(items.map(i => i.id)).catch(() => {});
+}
+
 /* ---------------- view state ---------------- */
 let tab = "sheet";
 let focusId = "";              // character shown on the Sheet and used by the Roller
@@ -174,6 +201,7 @@ function sheetView() {
   ${meters(c)}
   <div class="row">
     <button data-act="recharge" ${c.used.rech || melting(c) ? "disabled" : ""}>Recharge ${c.arch === "unmasked" ? "(+2 Spoons)" : "(+1 Mask)"}</button>
+    ${inOBR ? `<button data-act="token">Place token</button>` : ""}
     ${c.arch === "over" ? `<button data-act="overdo" ${melting(c) ? "disabled" : ""}>Overdo It (1 Mask)</button>` : ""}
     ${c.arch === "undx" ? `<button data-act="discover" ${c.used.disc || c.traits.length >= 5 ? "disabled" : ""}>Discover a trait</button>` : ""}
   </div>
@@ -366,7 +394,7 @@ const handlers = {
   async create(el) {
     const c = newChar(el.dataset.arch);
     if (isGM() && tab === "party") c.owner = "";
-    focusId = c.id; tab = "sheet"; await save(c);
+    focusId = c.id; tab = "sheet"; await save(c); await dropToken(c);
   },
   async claim(el) { const c = clone(chars[el.dataset.id]); c.owner = me.id; focusId = c.id; await save(c); },
   focus(el) { focusId = el.value; R.result = null; R.spoons = null; render(); },
@@ -404,7 +432,8 @@ const handlers = {
   async compel() { const c = clone(current()); const m = compel(c); await save(c); await addLog(m); },
   async compelOf(el) { const c = clone(chars[el.dataset.id]); const m = compel(c); await save(c); await addLog(m); },
   open(el) { focusId = el.dataset.id; tab = "sheet"; render(); },
-  async delete() { const c = current(); if (!c) return; if (!el_confirm()) return; focusId = ""; await remove(c.id); },
+  async delete() { const c = current(); if (!c) return; if (!el_confirm()) return; focusId = ""; await remove(c.id); await removeTokens(c.id); },
+  async token() { const c = current(); if (c) await dropToken(c); },
   async group(el) {
     const g = el.dataset.g, list = Object.values(chars).map(clone);
     const fn = { scene: endScene, breath: catchBreath, job: endJob, day: endJob }[g];
@@ -456,6 +485,7 @@ document.addEventListener("change", async e => {
   if (a === "name") x.name = el.value.trim() || "Unnamed";
   if (a === "arch") { const n = newChar(el.value, x.name); Object.assign(x, { arch: n.arch, sp: n.sp, mk: n.mk, st: "ok", ride: null }); if (el.value === "undx" || el.value === "mirror") x.traits = []; }
   if (a === "trait") { x.traits[+el.dataset.i][el.dataset.k] = el.value; }
+  if (a === "name" || a === "arch") { await save(x); return syncTokens(x); }
   if (a === "copy" && el.value) { const o = chars[el.value]; x.copied = clone(traitsOf(o)); x.copiedFrom = o.name; x.used.copy = true; await addLog(`${x.name} mirrors ${o.name}.`); }
   await save(x);
 });
