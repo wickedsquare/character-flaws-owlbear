@@ -1,0 +1,16 @@
+{
+  "name": "Character Flaws",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "description": "Character sheets, a dice roller and party tracking for the Character Flaws tabletop RPG: Spoons, Mask, Meltdowns and every archetype's rules.",
+  "author": "Character Flaws",
+  "homepage_url": "https://github.com/wickedsquare/character-flaws-owlbear",
+  "icon": "https://wickedsquare.github.io/character-flaws-owlbear/icon.svg",
+  "action": {
+    "title": "Character Flaws",
+    "icon": "https://wickedsquare.github.io/character-flaws-owlbear/icon.svg",
+    "popover": "https://wickedsquare.github.io/character-flaws-owlbear/index.html",
+    "width": 420,
+    "height": 640
+  }
+}
