@@ -191,10 +191,9 @@ function addTraitView() {
   const lib = addSel === "own" ? null : TRAITS[+addSel];
   return `<div class="trait addbox"><h4>Add a trait</h4>
     <select data-act="addSel" aria-label="Choose a trait"><option value="own"${addSel === "own" ? " selected" : ""}>Write your own</option>${TRAITS.map((t, i) => `<option value="${i}"${String(i) === addSel ? " selected" : ""}>${esc(t.n)}</option>`).join("")}</select>
-    ${lib ? `<p><b>Aim High:</b> ${esc(lib.hi)}</p><p><b>Aim Low:</b> ${esc(lib.lo)}</p><p><b>Trick:</b> ${esc(lib.tr)}</p>`
+    ${lib ? `<p><b>Trick:</b> ${esc(lib.tr)}</p>`
       : `<label>Trait<input id="newName" value="${esc(draft.n)}" placeholder="Name your trait"></label>
-         <label>Trick<textarea id="newTrick" rows="2" placeholder="Spend 1 Mask to bend one rule: what happens?">${esc(draft.tr)}</textarea></label>
-         <p class="mute">Aim High and Aim Low can be filled in later, or figured out as you play.</p>`}
+         <label>Trick<textarea id="newTrick" rows="2" placeholder="Spend 1 Mask to bend one rule: what happens?">${esc(draft.tr)}</textarea></label>`}
     <div class="row"><button data-act="addTrait">Add ${lib ? esc(lib.n) : "trait"}</button></div></div>`;
 }
 function traitCard(c, t, i, edit) {
@@ -205,7 +204,7 @@ function traitCard(c, t, i, edit) {
     : `<p><b>${label}</b> ${esc(t[k])}</p>`;
   return `<div class="trait">
     ${edit ? `<input class="tname" data-act="trait" data-i="${i}" data-k="n" value="${esc(t.n)}" aria-label="Trait name">` : `<h4>${esc(t.n)}</h4>`}
-    ${f("hi", "Aim High:")}${f("lo", "Aim Low:")}${f("tr", "Trick:", true)}
+    ${f("tr", "Trick:", true)}
     <div class="row"><button data-act="trick" data-i="${i}" ${used || melting(c) ? "disabled" : ""}>${used ? "Trick used this scene" : "Use Trick (1 Mask)"}</button>
     ${edit ? `<button data-act="delTrait" data-i="${i}" class="ghost">Remove</button>` : ""}</div></div>`;
 }
