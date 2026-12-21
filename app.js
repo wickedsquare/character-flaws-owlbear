@@ -1,4 +1,5 @@
 import OBR, { buildImage } from "./vendor/obr-sdk.js";
+import { DICE, COLOR, pref, showDice } from "./diceopen.js";
 import { ARCH, TRAITS, DIFF, needFor, effectiveAim, buildDice, readDice, rollDie } from "./rules.js";
 
 const NS = "com.character-flaws";
@@ -38,6 +39,10 @@ async function addLog(text, dice) {
   const cur = Array.isArray(m[KEY_LOG]) ? m[KEY_LOG] : [];
   await writeMeta({ [KEY_LOG]: [entry, ...cur].slice(0, 20) });
   if (inOBR) OBR.broadcast.sendMessage(MSG, text, { destination: "REMOTE" }).catch(() => {});
+}
+function throwDice(p) {
+  showDice(p);
+  if (inOBR) OBR.broadcast.sendMessage(DICE, p, { destination: "REMOTE" }).catch(() => {});
 }
 const toast = (text, kind = "DEFAULT") => { if (inOBR) OBR.notification.show(text, kind).catch(() => {}); };
 
@@ -268,6 +273,7 @@ function rollView() {
   ${canUnmask ? `<label class="chk"><input type="checkbox" data-act="rc" data-k="unmask" ${R.unmask ? "checked" : ""}> Unmask: 1 Mask for 1 automatic success</label>` : ""}
   ${c.dq ? `<p class="mute">Drama Queen: every roll starts with 1 success.</p>` : ""}
   ${!def && others.length ? `<details ${Object.values(R.helpers).some(n => n > 0) ? "open" : ""}><summary>Helpers</summary>${others.map(o => `<div class="sl"><label for="h${o.id}">${esc(o.name)}</label><input type="range" id="h${o.id}" data-act="rh" data-id="${o.id}" min="0" max="${o.sp}" value="${R.helpers[o.id] || 0}"><output>${R.helpers[o.id] || 0}</output></div>`).join("")}<p class="mute">Helpers spend their own Spoons. Their dice use your success range, and their Glitches cost your Mask.</p></details>` : ""}
+  <div class="row prefs"><label class="chk"><input type="checkbox" data-act="pref" data-k="cf-dice" ${pref("cf-dice") ? "checked" : ""}> 3D dice</label><label class="chk"><input type="checkbox" data-act="pref" data-k="cf-sound" ${pref("cf-sound") ? "checked" : ""}> Dice sound</label></div>
   <button class="go" data-act="roll" ${c.st === "storm" || c.st === "choose" ? "disabled" : ""}>Roll</button>
   ${R.result && R.result.cid === c.id ? resultView(c) : ""}`;
 }
@@ -373,6 +379,14 @@ async function doRoll() {
   R.result = res; R.unmask = false; R.empty = false; R.helpers = {};
   await save(c, ...touched);
   const kind = { task: "", attack: "attacks: ", defend: "defends: " }[R.type];
+  const byName = Object.fromEntries(Object.values(chars).map(x => [x.name, x.arch]));
+  const own = COLOR[c.arch] || "#f4f1ea";
+  throwDice({
+    who: `${c.name} · ${{ task: "Do a thing", attack: "Attack", defend: "Defend" }[R.type]} · ${DIFF[R.diff]}`,
+    dice: dice.map(d => { let col = d.who === "own" ? own : COLOR[byName[d.who]] || "#f4f1ea"; if (d.who !== "own" && col === own) col = "#f4f1ea"; return { s: d.s, v: d.v, c: col }; }),
+    outcome: res.outcome, good: r.ok,
+    sub: `${r.succ} of ${need} success${need > 1 ? "es" : ""}${start ? ` (${start} automatic)` : ""}${r.glitch ? ` · ${r.glitch} Glitch${r.glitch > 1 ? "es" : ""}` : ""}`,
+  });
   await addLog(`${c.name} ${kind}${dice.map(d => d.v).join(" ")} vs ${DIFF[R.diff]} → ${res.outcome}`);
   notes.filter(n => n.includes("melts down")).forEach(n => toast(n, "WARNING"));
 }
@@ -385,6 +399,7 @@ async function doGamble() {
   r.ok = r.succ >= r.need;
   r.outcome = r.ok ? (r.glitch ? "It works, with a twist." : "It works.") : (r.glitch ? "Backfire. The opposite happens." : "Fizzle. Nothing happens.");
   r.notes.push(heads ? `Heads! ${r.gamble} dice become successes.` : `Tails. ${r.gamble} dice become Glitches.`, ...notes);
+  throwDice({ who: `${c.name} · Double or Nothing (2 = heads)`, dice: [{ s: 2, v: heads ? 2 : 1, c: COLOR[c.arch] }], outcome: `${heads ? "Heads" : "Tails"}: ${r.outcome}`, good: r.ok, sub: "" });
   r.gamble = 0;
   await save(c);
   await addLog(`${c.name} goes Double or Nothing: ${heads ? "heads" : "tails"} → ${r.outcome}`);
@@ -480,6 +495,7 @@ document.addEventListener("change", async e => {
   if (a === "addSel") { addSel = el.value; return render(); }
   if (a === "rt") { R.trait = el.value; return; }
   if (a === "rc") { R[el.dataset.k] = el.checked; return; }
+  if (a === "pref") { try { localStorage.setItem(el.dataset.k, el.checked ? "on" : "off"); } catch {} return; }
   const c = current(); if (!c) return;
   const x = clone(c);
   if (a === "name") x.name = el.value.trim() || "Unnamed";

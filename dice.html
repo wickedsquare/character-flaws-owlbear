@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Character Flaws dice</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #box { position: fixed; inset: 0; }
+  #box canvas { width: 100% !important; height: 100% !important; }
+  #cap { position: fixed; z-index: 2; left: 50%; top: 6%; transform: translate(-50%, -12px); opacity: 0; transition: opacity .25s, transform .25s;
+    background: rgba(16, 24, 32, .88); color: #f4f1ea; padding: 12px 20px; border-radius: 12px; text-align: center; max-width: 80vw;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35); pointer-events: none; }
+  #cap.show { opacity: 1; transform: translate(-50%, 0); }
+  #cap .who { font-size: 13px; opacity: .8; }
+  #cap .out { font-size: 22px; font-weight: 700; margin-top: 2px; }
+  #cap .good { color: #7be0a0; } #cap .bad { color: #ff9c86; }
+  #cap .sub { font-size: 13px; opacity: .85; margin-top: 2px; }
+</style>
+</head>
+<body>
+<div id="box"></div>
+<div id="cap" role="status" aria-live="polite"></div>
+<script type="module" src="dice.js"></script>
+</body>
+</html>
