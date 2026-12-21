@@ -1,6 +1,6 @@
 import OBR, { buildImage } from "./vendor/obr-sdk.js";
-import { DICE, COLOR, pref, showDice } from "./diceopen.js";
-import { ARCH, TRAITS, DIFF, needFor, effectiveAim, buildDice, readDice, rollDie } from "./rules.js";
+import { DICE, COLOR, pref, showDice } from "./diceopen.js?v=5";
+import { ARCH, TRAITS, DIFF, needFor, effectiveAim, buildDice, readDice, rollDie } from "./rules.js?v=5";
 
 const NS = "com.character-flaws";
 const KEY_CHAR = `${NS}/char/`;
