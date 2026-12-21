@@ -181,10 +181,21 @@ function sheetView() {
   <h3>Traits</h3>
   ${ts.length ? "" : `<p class="mute">${c.arch === "mirror" ? "No traits until you copy someone this scene." : "No traits yet."}</p>`}
   ${ts.map((t, i) => traitCard(c, t, i, c.arch !== "mirror" && edit)).join("")}
-  ${c.arch !== "mirror" && edit && ts.length < 5 ? `<div class="row add"><select id="lib" aria-label="Example trait"><option value="">Blank trait</option>${TRAITS.map((t, i) => `<option value="${i}">${esc(t.n)}</option>`).join("")}</select><button data-act="addTrait">Add trait</button></div>` : ""}
+  ${c.arch !== "mirror" && edit && ts.length < 5 ? addTraitView() : ""}
   ${edit ? `<details><summary>More</summary><div class="row">
     <button data-act="compel">Accept a compel</button>
     <button data-act="delete" class="danger">Delete character</button></div></details>` : ""}`;
+}
+let addSel = "own", draft = { n: "", tr: "" };
+function addTraitView() {
+  const lib = addSel === "own" ? null : TRAITS[+addSel];
+  return `<div class="trait addbox"><h4>Add a trait</h4>
+    <select data-act="addSel" aria-label="Choose a trait"><option value="own"${addSel === "own" ? " selected" : ""}>Write your own</option>${TRAITS.map((t, i) => `<option value="${i}"${String(i) === addSel ? " selected" : ""}>${esc(t.n)}</option>`).join("")}</select>
+    ${lib ? `<p><b>Aim High:</b> ${esc(lib.hi)}</p><p><b>Aim Low:</b> ${esc(lib.lo)}</p><p><b>Trick:</b> ${esc(lib.tr)}</p>`
+      : `<label>Trait<input id="newName" value="${esc(draft.n)}" placeholder="Name your trait"></label>
+         <label>Trick<textarea id="newTrick" rows="2" placeholder="Spend 1 Mask to bend one rule: what happens?">${esc(draft.tr)}</textarea></label>
+         <p class="mute">Aim High and Aim Low can be filled in later, or figured out as you play.</p>`}
+    <div class="row"><button data-act="addTrait">Add ${lib ? esc(lib.n) : "trait"}</button></div></div>`;
 }
 function traitCard(c, t, i, edit) {
   const used = c.used.tricks.includes(t.n);
@@ -376,8 +387,13 @@ const handlers = {
   async discover() { const c = clone(current()); c.used.disc = true; c.traits.push({ n: "New trait", hi: "", lo: "", tr: "" }); await save(c); },
   async reveal() { const c = clone(current()); c.revealPending = false; if (c.traits.length < 5) c.traits.push({ n: "Revealed trait", hi: "", lo: "", tr: "" }); await save(c); },
   async addTrait() {
-    const c = clone(current()); const i = $("#lib").value;
-    c.traits.push(i === "" ? { n: "New trait", hi: "", lo: "", tr: "" } : clone(TRAITS[+i]));
+    const c = clone(current());
+    if (addSel === "own") {
+      const n = ($("#newName")?.value || "").trim();
+      if (!n) { toast("Give your trait a name first.", "WARNING"); $("#newName")?.focus(); return; }
+      c.traits.push({ n, hi: "", lo: "", tr: ($("#newTrick")?.value || "").trim() });
+    } else c.traits.push(clone(TRAITS[+addSel]));
+    addSel = "own"; draft = { n: "", tr: "" };
     await save(c);
   },
   async delTrait(el) { const c = clone(current()); c.traits.splice(+el.dataset.i, 1); await save(c); },
@@ -424,6 +440,8 @@ document.addEventListener("click", e => {
 document.querySelector("nav").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { tab = b.dataset.tab; render(); } });
 document.addEventListener("input", e => {
   const el = e.target, a = el.dataset.act;
+  if (el.id === "newName") draft.n = el.value;
+  if (el.id === "newTrick") draft.tr = el.value;
   if (a === "rs") { R.spoons = +el.value; el.nextElementSibling.textContent = el.value; const c = current(); if (c && c.arch === "goblin") render(); }
   if (a === "rh") { R.helpers[el.dataset.id] = +el.value; el.nextElementSibling.textContent = el.value; }
   if (a === "hitmk") { const h = R.result.hit; h.mk = +el.value; el.nextElementSibling.textContent = `${h.mk} Mask · ${h.k - h.mk} Spoons`; }
@@ -431,6 +449,7 @@ document.addEventListener("input", e => {
 document.addEventListener("change", async e => {
   const el = e.target, a = el.dataset.act; if (!a) return;
   if (a === "focus") return handlers.focus(el);
+  if (a === "addSel") { addSel = el.value; return render(); }
   if (a === "rt") { R.trait = el.value; return; }
   if (a === "rc") { R[el.dataset.k] = el.checked; return; }
   const c = current(); if (!c) return;
