@@ -87,3 +87,4 @@ summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .addbox { border-style: dashed; }
 .addbox p { font-size: 13px; }
 .prefs { gap: 16px; } .prefs .chk { margin: 4px 0; }
+.help .meter { margin: 6px 0; } .help .lab { margin-top: 10px; }

@@ -1,6 +1,6 @@
 import OBR, { buildImage } from "./vendor/obr-sdk.js";
-import { DICE, COLOR, pref, showDice } from "./diceopen.js?v=5";
-import { ARCH, TRAITS, DIFF, needFor, effectiveAim, buildDice, readDice, rollDie } from "./rules.js?v=5";
+import { DICE, COLOR, pref, showDice } from "./diceopen.js?v=6";
+import { ARCH, TRAITS, DIFF, needFor, effectiveAim, buildDice, readDice, rollDie } from "./rules.js?v=6";
 
 const NS = "com.character-flaws";
 const KEY_CHAR = `${NS}/char/`;
@@ -142,7 +142,7 @@ async function removeTokens(id) {
 /* ---------------- view state ---------------- */
 let tab = "sheet";
 let focusId = "";              // character shown on the Sheet and used by the Roller
-let R = { type: "task", aim: "high", diff: 2, spoons: null, trait: "", unmask: false, empty: false, helpers: {}, result: null };
+let R = { type: "task", aim: "high", diff: 2, spoons: null, trait: "", unmask: false, empty: false, helpers: {}, given: 0, result: null };
 
 function current() {
   if (focusId && chars[focusId] && canEdit(chars[focusId])) return chars[focusId];
@@ -275,7 +275,10 @@ function rollView() {
   <select id="tr" data-act="rt">${melting(c) ? `<option>Every roll uses a trait</option>` : `<option value="">No trait fits</option>${ts.map(t => `<option value="${esc(t.n)}"${R.trait === t.n ? " selected" : ""}>${esc(t.n)}</option>`).join("")}<option value="*"${R.trait === "*" ? " selected" : ""}>Something else helps</option>`}</select>
   ${canUnmask ? `<label class="chk"><input type="checkbox" data-act="rc" data-k="unmask" ${R.unmask ? "checked" : ""}> Unmask: 1 Mask for 1 automatic success</label>` : ""}
   ${c.dq ? `<p class="mute">Drama Queen: every roll starts with 1 success.</p>` : ""}
-  ${!def && others.length ? `<details ${Object.values(R.helpers).some(n => n > 0) ? "open" : ""}><summary>Helpers</summary>${others.map(o => `<div class="sl"><label for="h${o.id}">${esc(o.name)}</label><input type="range" id="h${o.id}" data-act="rh" data-id="${o.id}" min="0" max="${o.sp}" value="${R.helpers[o.id] || 0}"><output>${R.helpers[o.id] || 0}</output></div>`).join("")}<p class="mute">Helpers spend their own Spoons. Their dice use your success range, and their Glitches cost your Mask.</p></details>` : ""}
+  ${def ? "" : `<details class="help" ${R.given || Object.values(R.helpers).some(n => n > 0) ? "open" : ""}><summary>Get Help</summary>
+    <div class="meter"><span>Dice given to you</span><button data-act="given" data-d="-1" aria-label="One die fewer" ${R.given ? "" : "disabled"}>−</button><b>${R.given}</b><button data-act="given" data-d="1" aria-label="One die more">+</button></div>
+    <p class="mute">Other players pay these from their own Spoons. The dice use your success range, and their Glitches cost your Mask.</p>
+    ${others.length ? `<p class="lab">Or take them from a party member's Spoons</p>${others.map(o => `<div class="sl"><label for="h${o.id}">${esc(o.name)}</label><input type="range" id="h${o.id}" data-act="rh" data-id="${o.id}" min="0" max="${o.sp}" value="${R.helpers[o.id] || 0}"><output>${R.helpers[o.id] || 0}</output></div>`).join("")}` : ""}</details>`}
   <div class="row prefs"><label class="chk"><input type="checkbox" data-act="pref" data-k="cf-dice" ${pref("cf-dice") ? "checked" : ""}> 3D dice</label><label class="chk"><input type="checkbox" data-act="pref" data-k="cf-sound" ${pref("cf-sound") ? "checked" : ""}> Dice sound</label></div>
   <button class="go" data-act="roll" ${rolling || c.st === "storm" || c.st === "choose" ? "disabled" : ""}>${rolling ? "Rolling…" : "Roll"}</button>
   ${R.result && R.result.cid === c.id ? resultView(c) : ""}`;
@@ -283,7 +286,7 @@ function rollView() {
 function resultView(c) {
   const r = R.result;
   return `<div class="result ${r.ok ? "good" : "bad"}">
-    <div class="dice">${r.dice.map(d => `<span class="die${d.ok ? " ok" : ""}${d.g ? " gl" : ""}${d.who !== "own" ? " help" : ""}" title="d${d.s}${d.who !== "own" ? " from " + esc(d.who) : ""}">${d.v}<small>d${d.s}</small></span>`).join("")}${r.start ? `<span class="die ok auto">+${r.start}<small>auto</small></span>` : ""}</div>
+    <div class="dice">${r.dice.map(d => `<span class="die${d.ok ? " ok" : ""}${d.g ? " gl" : ""}${d.who !== "own" ? " help" : ""}" title="d${d.s}${d.who === "help" ? " given by another player" : d.who !== "own" ? " from " + esc(d.who) : ""}">${d.v}<small>d${d.s}</small></span>`).join("")}${r.start ? `<span class="die ok auto">+${r.start}<small>auto</small></span>` : ""}</div>
     <p class="out">${esc(r.outcome)}</p>
     <p>${r.succ} of ${r.need} successes${r.glitch ? ` · ${r.glitch} Glitch${r.glitch > 1 ? "es" : ""}` : ""}</p>
     ${r.notes.map(n => `<p class="mute">${esc(n)}</p>`).join("")}
@@ -344,6 +347,7 @@ async function doRoll() {
       const hc = clone(h); const k = Math.min(n, hc.sp); hc.sp -= k; touched.push(hc);
       helpers.push({ name: hc.name, n: k });
     }
+    if (R.given > 0) helpers.push({ name: "help", n: R.given });
   }
   if (def) { spoons = 0; }
   const dice = def ? [{ s: 6, who: "own" }, { s: 6, who: "own" }] : buildDice(c, spoons, emptyDie, helpers);
@@ -379,7 +383,7 @@ async function doRoll() {
     res.outcome = r.glitch ? "Hit, and it goes badly." : "Hit.";
   }
   if (def && r.ok) res.outcome = r.glitch ? "You get out of the way, with a twist." : "You tough it out.";
-  R.unmask = false; R.empty = false; R.helpers = {}; R.result = null;
+  R.unmask = false; R.empty = false; R.helpers = {}; R.given = 0; R.result = null;
   const kind = { task: "", attack: "attacks: ", defend: "defends: " }[R.type];
   const byName = Object.fromEntries(Object.values(chars).map(x => [x.name, x.arch]));
   const own = COLOR[c.arch] || "#f4f1ea";
@@ -412,6 +416,7 @@ async function doGamble() {
 }
 
 const handlers = {
+  given(el) { R.given = Math.max(0, Math.min(20, R.given + +el.dataset.d)); render(); },
   async create(el) {
     const c = newChar(el.dataset.arch);
     if (isGM() && tab === "party") c.owner = "";

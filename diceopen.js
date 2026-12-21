@@ -16,7 +16,7 @@ export function showDice(p) {
   if (!p || !Array.isArray(p.dice) || !p.dice.length || !pref("cf-dice")) return Promise.resolve();
   const id = Math.random().toString(36).slice(2);
   const wait = new Promise(res => { waiting.set(id, res); setTimeout(() => landed(id), 12000); });
-  const url = new URL("dice.html?v=5", import.meta.url).href + "#" + encodeURIComponent(JSON.stringify({ ...p, id }));
+  const url = new URL("dice.html?v=6", import.meta.url).href + "#" + encodeURIComponent(JSON.stringify({ ...p, id }));
   if (OBR.isAvailable) {
     if (!listening) { listening = true; OBR.broadcast.onMessage(LANDED, ev => landed(ev.data)); }
     OBR.modal.open({ id: DICE_ID, url, fullScreen: true, hideBackdrop: true, hidePaper: true, disablePointerEvents: true }).catch(() => landed(id));
