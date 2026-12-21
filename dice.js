@@ -9,8 +9,14 @@ const cap = document.getElementById("cap");
 let closed = false;
 const D2_UP = 1; // value printed on the coin's +Y face
 
+let rollId = null, told = false;
+function tellLanded() { // lets the extension window show the result
+  if (told || !rollId) return; told = true;
+  if (inOBR) OBR.broadcast.sendMessage("com.character-flaws/dice-landed", rollId, { destination: "LOCAL" }).catch(() => {});
+  else parent.postMessage({ cf: "landed", id: rollId }, "*");
+}
 function close() {
-  if (closed) return; closed = true;
+  if (closed) return; closed = true; tellLanded();
   if (inOBR) OBR.modal.close(MODAL_ID).catch(() => {});
   else parent.postMessage("cf-dice-done", "*");
 }
@@ -20,6 +26,7 @@ async function run() {
   let p;
   try { p = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch { return close(); }
   if (!p || !Array.isArray(p.dice) || !p.dice.length) return close();
+  rollId = p.id || null;
   setTimeout(close, 15000); // never leave the overlay up
 
   // The library merges dice of the same size, so sort by size to keep values and colours lined up.
@@ -75,6 +82,7 @@ async function run() {
   };
 
   await box.roll(notation);
+  tellLanded();
   cap.innerHTML = `<div class="who">${esc(p.who)}</div><div class="out ${p.good ? "good" : "bad"}">${esc(p.outcome)}</div>${p.sub ? `<div class="sub">${esc(p.sub)}</div>` : ""}`;
   cap.classList.add("show");
   setTimeout(close, 2800);

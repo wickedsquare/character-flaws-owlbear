@@ -40,9 +40,12 @@ async function addLog(text, dice) {
   await writeMeta({ [KEY_LOG]: [entry, ...cur].slice(0, 20) });
   if (inOBR) OBR.broadcast.sendMessage(MSG, text, { destination: "REMOTE" }).catch(() => {});
 }
-function throwDice(p) {
-  showDice(p);
+// Throws the dice for everyone; resolves once this player's dice have landed (at once if 3D dice are off).
+let rolling = false;
+async function throwDice(p) {
   if (inOBR) OBR.broadcast.sendMessage(DICE, p, { destination: "REMOTE" }).catch(() => {});
+  rolling = true; render();
+  try { await showDice(p); } finally { rolling = false; }
 }
 const toast = (text, kind = "DEFAULT") => { if (inOBR) OBR.notification.show(text, kind).catch(() => {}); };
 
@@ -274,7 +277,7 @@ function rollView() {
   ${c.dq ? `<p class="mute">Drama Queen: every roll starts with 1 success.</p>` : ""}
   ${!def && others.length ? `<details ${Object.values(R.helpers).some(n => n > 0) ? "open" : ""}><summary>Helpers</summary>${others.map(o => `<div class="sl"><label for="h${o.id}">${esc(o.name)}</label><input type="range" id="h${o.id}" data-act="rh" data-id="${o.id}" min="0" max="${o.sp}" value="${R.helpers[o.id] || 0}"><output>${R.helpers[o.id] || 0}</output></div>`).join("")}<p class="mute">Helpers spend their own Spoons. Their dice use your success range, and their Glitches cost your Mask.</p></details>` : ""}
   <div class="row prefs"><label class="chk"><input type="checkbox" data-act="pref" data-k="cf-dice" ${pref("cf-dice") ? "checked" : ""}> 3D dice</label><label class="chk"><input type="checkbox" data-act="pref" data-k="cf-sound" ${pref("cf-sound") ? "checked" : ""}> Dice sound</label></div>
-  <button class="go" data-act="roll" ${c.st === "storm" || c.st === "choose" ? "disabled" : ""}>Roll</button>
+  <button class="go" data-act="roll" ${rolling || c.st === "storm" || c.st === "choose" ? "disabled" : ""}>${rolling ? "Rolling…" : "Roll"}</button>
   ${R.result && R.result.cid === c.id ? resultView(c) : ""}`;
 }
 function resultView(c) {
@@ -376,17 +379,19 @@ async function doRoll() {
     res.outcome = r.glitch ? "Hit, and it goes badly." : "Hit.";
   }
   if (def && r.ok) res.outcome = r.glitch ? "You get out of the way, with a twist." : "You tough it out.";
-  R.result = res; R.unmask = false; R.empty = false; R.helpers = {};
-  await save(c, ...touched);
+  R.unmask = false; R.empty = false; R.helpers = {}; R.result = null;
   const kind = { task: "", attack: "attacks: ", defend: "defends: " }[R.type];
   const byName = Object.fromEntries(Object.values(chars).map(x => [x.name, x.arch]));
   const own = COLOR[c.arch] || "#f4f1ea";
-  throwDice({
+  // Nothing about the result (the panel, Spoons and Mask, the log) shows until the dice land.
+  await throwDice({
     who: `${c.name} · ${{ task: "Do a thing", attack: "Attack", defend: "Defend" }[R.type]} · ${DIFF[R.diff]}`,
     dice: dice.map(d => { let col = d.who === "own" ? own : COLOR[byName[d.who]] || "#f4f1ea"; if (d.who !== "own" && col === own) col = "#f4f1ea"; return { s: d.s, v: d.v, c: col }; }),
     outcome: res.outcome, good: r.ok,
     sub: `${r.succ} of ${need} success${need > 1 ? "es" : ""}${start ? ` (${start} automatic)` : ""}${r.glitch ? ` · ${r.glitch} Glitch${r.glitch > 1 ? "es" : ""}` : ""}`,
   });
+  R.result = res;
+  await save(c, ...touched);
   await addLog(`${c.name} ${kind}${dice.map(d => d.v).join(" ")} vs ${DIFF[R.diff]} → ${res.outcome}`);
   notes.filter(n => n.includes("melts down")).forEach(n => toast(n, "WARNING"));
 }
@@ -399,8 +404,9 @@ async function doGamble() {
   r.ok = r.succ >= r.need;
   r.outcome = r.ok ? (r.glitch ? "It works, with a twist." : "It works.") : (r.glitch ? "Backfire. The opposite happens." : "Fizzle. Nothing happens.");
   r.notes.push(heads ? `Heads! ${r.gamble} dice become successes.` : `Tails. ${r.gamble} dice become Glitches.`, ...notes);
-  throwDice({ who: `${c.name} · Double or Nothing (2 = heads)`, dice: [{ s: 2, v: heads ? 2 : 1, c: COLOR[c.arch] }], outcome: `${heads ? "Heads" : "Tails"}: ${r.outcome}`, good: r.ok, sub: "" });
-  r.gamble = 0;
+  const shown = R.result; R.result = null;
+  await throwDice({ who: `${c.name} · Double or Nothing (2 = heads)`, dice: [{ s: 2, v: heads ? 2 : 1, c: COLOR[c.arch] }], outcome: `${heads ? "Heads" : "Tails"}: ${r.outcome}`, good: r.ok, sub: "" });
+  r.gamble = 0; R.result = shown;
   await save(c);
   await addLog(`${c.name} goes Double or Nothing: ${heads ? "heads" : "tails"} → ${r.outcome}`);
 }
