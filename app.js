@@ -225,7 +225,7 @@ function rollView() {
   return `${picker()}
   <div class="who"><b>${esc(c.name)}</b> <span class="mute">${esc(ARCH[c.arch].name)} · ${c.sp} Spoons · ${c.arch === "unmasked" ? "no" : c.mk} Mask</span> ${statusText(c) ? `<span class="chip">${esc(statusText(c))}</span>` : ""}</div>
   ${meltBox(c)}
-  <div class="seg" role="group" aria-label="Roll type">${[["task", "Do a thing"], ["attack", "Attack"], ["defend", "Get attacked"]].map(([k, l]) => `<button data-act="r" data-k="type" data-v="${k}" aria-pressed="${R.type === k}">${l}</button>`).join("")}</div>
+  <div class="seg" role="group" aria-label="Roll type">${[["task", "Do a thing"], ["attack", "Attack"], ["defend", "Defend"]].map(([k, l]) => `<button data-act="r" data-k="type" data-v="${k}" aria-pressed="${R.type === k}">${l}</button>`).join("")}</div>
   ${`<div class="seg" role="group" aria-label="Aim">${[["high", "Aim High"], ["low", "Aim Low"]].map(([k, l]) => `<button data-act="r" data-k="aim" data-v="${k}" aria-pressed="${aim === k}" ${aimLocked ? "disabled" : ""}>${l}</button>`).join("")}</div>
   ${aim === "wild" ? `<p class="mute">Wild Card: the dice decide your aim.</p>` : aimLocked ? `<p class="mute">${c.arch === "goblin" ? "Dice Goblin always Aims High" : "Riding the Meltdown: Aim Low only"}${c.st === "ride" && c.ride === "jail" ? " (Dice Jail: d6s, Aim Low)" : ""}.</p>` : ""}`}
   <div class="lab">${def ? "Enemy difficulty" : "Difficulty"}</div>

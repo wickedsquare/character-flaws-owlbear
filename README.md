@@ -3,7 +3,7 @@
 An Owlbear Rodeo extension for the Character Flaws tabletop RPG.
 
 - **Sheet:** name, archetype, traits (Aim High, Aim Low, Trick), Spoons and Mask, Meltdown status, Recharge, Tricks, compels and archetype actions (Overdo It, Discover a trait, Mirror copies).
-- **Roll:** do a thing, attack or get attacked. It applies every archetype's dice rules (Dice Goblin's bag, Jinx, Wild Card, All or Nothing, Gambler, Chaos Gremlin, Unmasked's Contagious Glitches, Drama Queen), Unmasking, helpers, Running on Empty and hits. Spoons and Mask update automatically, and the table sees each result.
+- **Roll:** do a thing, attack or defend. It applies every archetype's dice rules (Dice Goblin's bag, Jinx, Wild Card, All or Nothing, Gambler, Chaos Gremlin, Unmasked's Contagious Glitches, Drama Queen), Unmasking, helpers, Running on Empty and hits. Spoons and Mask update automatically, and the table sees each result.
 - **Party:** everyone's Spoons and Mask. The DM gets End scene, Catch Your Breath, Call it a day and End the job.
 - **Log:** the last 20 rolls and events.
 
